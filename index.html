@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM — Productora de Eventos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #ffffff; --bg2: #f7f7f5; --bg3: #f0eeea;
+    --txt: #1a1a1a; --txt2: #6b6b6b; --txt3: #9b9b9b;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --blue-bg: #E6F1FB; --blue-tx: #0C447C; --blue-bd: #B5D4F4;
+    --green-bg: #EAF3DE; --green-tx: #27500A; --green-bd: #C0DD97;
+    --amber-bg: #FAEEDA; --amber-tx: #633806; --amber-bd: #FAC775;
+    --red-bg: #FCEBEB; --red-tx: #791F1F; --red-bd: #F7C1C1;
+    --purple-bg: #EEEDFE; --purple-tx: #3C3489;
+    --pink-bg: #FBEAF0; --pink-tx: #72243E;
+    --radius: 8px; --radius-lg: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg2); color: var(--txt); font-size: 14px; min-height: 100vh; }
+
+  /* AUTH */
+  #auth-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg2); }
+  .auth-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: 16px; padding: 2.5rem 2rem; width: 100%; max-width: 380px; box-shadow: var(--shadow); }
+  .auth-logo { text-align: center; margin-bottom: 2rem; }
+  .auth-logo .logo-circle { width: 56px; height: 56px; border-radius: 16px; background: var(--blue-bg); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 22px; font-weight: 700; color: var(--blue-tx); }
+  .auth-logo h1 { font-size: 17px; font-weight: 600; color: var(--txt); }
+  .auth-logo p { font-size: 13px; color: var(--txt2); margin-top: 3px; }
+  .auth-card label { display: block; font-size: 12px; color: var(--txt2); margin-bottom: 5px; margin-top: 14px; }
+  .auth-card input { width: 100%; border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 9px 12px; font-size: 13px; color: var(--txt); background: var(--bg); outline: none; }
+  .auth-card input:focus { border-color: var(--blue-tx); box-shadow: 0 0 0 3px var(--blue-bg); }
+  .btn-primary { width: 100%; background: var(--blue-tx); color: #fff; border: none; border-radius: var(--radius); padding: 10px; font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 20px; transition: opacity .15s; }
+  .btn-primary:hover { opacity: .88; }
+  .auth-error { background: var(--red-bg); color: var(--red-tx); border-radius: var(--radius); padding: 8px 12px; font-size: 12px; margin-top: 12px; display: none; }
+
+  /* LAYOUT */
+  #app { display: none; min-height: 100vh; }
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: var(--bg); border-right: 0.5px solid var(--border); display: flex; flex-direction: column; z-index: 10; }
+  .sidebar-logo { padding: 20px 18px 16px; border-bottom: 0.5px solid var(--border); }
+  .sidebar-logo .s-title { font-size: 14px; font-weight: 600; color: var(--txt); }
+  .sidebar-logo .s-sub { font-size: 11px; color: var(--txt3); margin-top: 2px; }
+  .sidebar-nav { flex: 1; padding: 12px 0; overflow-y: auto; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 18px; cursor: pointer; color: var(--txt2); font-size: 13px; transition: all .12s; border-left: 2.5px solid transparent; }
+  .nav-item:hover { background: var(--bg2); color: var(--txt); }
+  .nav-item.active { background: var(--blue-bg); color: var(--blue-tx); border-left-color: var(--blue-tx); font-weight: 500; }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+  .sidebar-user { padding: 14px 18px; border-top: 0.5px solid var(--border); }
+  .user-info { display: flex; align-items: center; gap: 10px; }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .user-name { font-size: 12px; font-weight: 500; color: var(--txt); }
+  .user-role { font-size: 10px; color: var(--txt3); }
+  .logout-btn { background: none; border: none; font-size: 11px; color: var(--txt3); cursor: pointer; margin-top: 6px; padding: 0; }
+  .logout-btn:hover { color: var(--red-tx); }
+  .main { margin-left: 220px; padding: 24px; min-height: 100vh; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+  .page-title { font-size: 18px; font-weight: 600; color: var(--txt); }
+
+  /* COMPONENTS */
+  .btn { background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 7px 14px; font-size: 12px; cursor: pointer; color: var(--txt); transition: background .12s; white-space: nowrap; }
+  .btn:hover { background: var(--bg2); }
+  .btn-blue { background: var(--blue-bg); color: var(--blue-tx); border-color: var(--blue-bd); }
+  .btn-green { background: var(--green-bg); color: var(--green-tx); border-color: var(--green-bd); }
+  .btn-red { background: var(--red-bg); color: var(--red-tx); border-color: var(--red-bd); }
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .metric-card { background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; }
+  .metric-card .lbl { font-size: 11px; color: var(--txt2); margin-bottom: 5px; }
+  .metric-card .val { font-size: 22px; font-weight: 600; color: var(--txt); }
+  .metric-card .sub { font-size: 10px; color: var(--txt3); margin-top: 2px; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 16px; }
+  .card-title { font-size: 12px; font-weight: 500; color: var(--txt2); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 14px; }
+  .bar-track { height: 10px; background: var(--bg3); border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width .5s; }
+  .pill { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; white-space: nowrap; display: inline-block; }
+  .pill-nuevo { background: var(--blue-bg); color: var(--blue-tx); }
+  .pill-contactado { background: var(--purple-bg); color: var(--purple-tx); }
+  .pill-propuesta { background: var(--amber-bg); color: var(--amber-tx); }
+  .pill-negociacion { background: var(--pink-bg); color: var(--pink-tx); }
+  .pill-ganado { background: var(--green-bg); color: var(--green-tx); }
+  .pill-perdido { background: var(--red-bg); color: var(--red-tx); }
+  .pill-pendiente { background: var(--bg3); color: var(--txt2); }
+  .badge-enc { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
+  .enc-Sofia { background: var(--blue-bg); color: var(--blue-tx); }
+  .enc-Hannia { background: var(--green-bg); color: var(--green-tx); }
+  .enc-Leonardo { background: var(--purple-bg); color: var(--purple-tx); }
+  .enc-Kenneth { background: var(--amber-bg); color: var(--amber-tx); }
+  .enc-SofiaBonilla { background: var(--pink-bg); color: var(--pink-tx); }
+  .sem-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .filters input, .filters select { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 6px 10px; font-size: 12px; color: var(--txt); height: 32px; outline: none; }
+  .filters input:focus, .filters select:focus { border-color: var(--blue-tx); }
+  .filters input { min-width: 180px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { text-align: left; padding: 8px 10px; color: var(--txt2); font-size: 11px; font-weight: 500; border-bottom: 0.5px solid var(--border); white-space: nowrap; }
+  tbody tr { border-bottom: 0.5px solid var(--border); transition: background .1s; }
+  tbody tr:hover { background: var(--bg2); cursor: pointer; }
+  tbody td { padding: 9px 10px; color: var(--txt); vertical-align: middle; }
+  .pipeline-board { display: grid; grid-template-columns: repeat(6, minmax(160px,1fr)); gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+  .stage-col { background: var(--bg2); border-radius: 10px; padding: 10px; min-height: 180px; }
+  .stage-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .stage-name { font-size: 10px; font-weight: 600; color: var(--txt2); text-transform: uppercase; letter-spacing: .5px; }
+  .stage-cnt { font-size: 10px; background: var(--bg); border: 0.5px solid var(--border); border-radius: 20px; padding: 1px 7px; color: var(--txt2); }
+  .lead-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: 8px; padding: 9px 10px; margin-bottom: 7px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .lead-card:hover { border-color: var(--border2); box-shadow: var(--shadow); }
+  .lc-name { font-size: 12px; font-weight: 500; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+  .lc-co { font-size: 11px; color: var(--txt2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+  .lc-bot { display: flex; justify-content: space-between; align-items: center; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg); border-radius: 14px; border: 0.5px solid var(--border); padding: 1.6rem; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+  .modal h2 { font-size: 15px; font-weight: 600; margin-bottom: 1.2rem; color: var(--txt); }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11px; color: var(--txt2); margin-bottom: 4px; }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 8px 10px; font-size: 13px; color: var(--txt); background: var(--bg); outline: none; }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--blue-tx); box-shadow: 0 0 0 3px var(--blue-bg); }
+  .form-group textarea { height: 70px; resize: vertical; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.2rem; padding-top: 1rem; border-top: 0.5px solid var(--border); }
+  .det-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .det-item .dl { font-size: 10px; color: var(--txt3); margin-bottom: 2px; }
+  .det-item .dv { font-size: 13px; color: var(--txt); }
+  .act-list { margin-top: 10px; }
+  .act-item { display: flex; gap: 10px; margin-bottom: 10px; }
+  .act-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border2); margin-top: 5px; flex-shrink: 0; }
+  .act-body .at { font-size: 12px; color: var(--txt2); }
+  .act-body .ad { font-size: 10px; color: var(--txt3); margin-top: 1px; }
+  .exec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 12px; }
+  .exec-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 18px; }
+  .exec-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .exec-av { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+  .exec-name { font-size: 14px; font-weight: 500; color: var(--txt); }
+  .exec-sub { font-size: 11px; color: var(--txt2); }
+  .exec-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 12px; }
+  .exec-stat { text-align: center; background: var(--bg2); border-radius: 7px; padding: 8px 4px; }
+  .exec-stat .ev { font-size: 13px; font-weight: 600; color: var(--txt); }
+  .exec-stat .el { font-size: 10px; color: var(--txt3); margin-top: 2px; }
+  .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--txt2); }
+  .loading { text-align: center; padding: 40px; color: var(--txt2); font-size: 13px; }
+  .tag-admin { background: var(--blue-bg); color: var(--blue-tx); }
+  .tag-ejecutiva { background: var(--green-bg); color: var(--green-tx); }
+  .tag-asistente { background: var(--amber-bg); color: var(--amber-tx); }
+  @media (max-width: 768px) {
+    .sidebar { width: 100%; height: 56px; flex-direction: row; bottom: auto; border-right: none; border-bottom: 0.5px solid var(--border); }
+    .sidebar-logo { display: none; }
+    .sidebar-nav { display: flex; flex-direction: row; padding: 0; overflow-x: auto; }
+    .nav-item { padding: 16px 12px; border-left: none; border-bottom: 2.5px solid transparent; white-space: nowrap; }
+    .nav-item.active { border-bottom-color: var(--blue-tx); border-left-color: transparent; }
+    .sidebar-user { display: none; }
+    .main { margin-left: 0; margin-top: 56px; padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="logo-circle">PE</div>
+      <h1>Productora de Eventos</h1>
+      <p>CRM Comercial</p>
+    </div>
+    <label>Correo electrónico</label>
+    <input type="email" id="login-email" placeholder="tucorreo@empresa.com">
+    <label>Contraseña</label>
+    <input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn-primary" onclick="doLogin()">Entrar</button>
+    <div class="auth-error" id="auth-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="s-title">Productora de Eventos</div>
+      <div class="s-sub">CRM Comercial</div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-user">
+      <div class="user-info">
+        <div class="user-avatar" id="user-avatar"></div>
+        <div>
+          <div class="user-name" id="user-name-display"></div>
+          <div class="user-role" id="user-role-display"></div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <main class="main">
+    <div id="page-dashboard" class="page"></div>
+    <div id="page-pipeline" class="page"></div>
+    <div id="page-leads" class="page"></div>
+    <div id="page-semaforo" class="page"></div>
+    <div id="page-metas" class="page"></div>
+    <div id="page-admin" class="page"></div>
+  </main>
+</div>
+
+<!-- MODAL LEAD DETAIL -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal">
+    <h2 id="modal-detail-title">Detalle del lead</h2>
+    <div id="modal-detail-body"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('detail')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO LEAD -->
+<div class="modal-overlay" id="modal-new">
+  <div class="modal">
+    <h2>Nuevo lead</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Empresa *</label><input id="nf-empresa" placeholder="Nombre empresa"></div>
+      <div class="form-group"><label>Nombre contacto</label><input id="nf-nombre" placeholder="Nombre completo"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Encargado</label><select id="nf-encargado">
+        <option>Sofia</option><option>Hannia</option><option>Leonardo</option><option>Kenneth</option><option>Sofia Bonilla</option>
+      </select></div>
+      <div class="form-group"><label>Estado</label><select id="nf-estado">
+        <option>Nuevo</option><option>Contactado</option><option>Propuesta</option><option>Negociación</option><option>Ganado</option><option>Perdido</option>
+      </select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Teléfono</label><input id="nf-tel" placeholder="8888-0000"></div>
+      <div class="form-group"><label>Correo</label><input id="nf-mail" placeholder="correo@empresa.com"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Posición</label><input id="nf-pos" placeholder="Ej: Gerente de Marca"></div>
+      <div class="form-group"><label>Monto estimado (USD)</label><input id="nf-monto" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-group"><label>Comentarios</label><textarea id="nf-com" placeholder="Contexto, notas, próximos pasos..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('new')">Cancelar</button>
+      <button class="btn btn-blue" onclick="saveLead()">Guardar lead</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ADMIN: NUEVO USUARIO -->
+<div class="modal-overlay" id="modal-user">
+  <div class="modal">
+    <h2>Invitar usuario</h2>
+    <div class="form-group"><label>Correo electrónico *</label><input id="uf-email" type="email" placeholder="correo@empresa.com"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Nombre</label><input id="uf-nombre" placeholder="Nombre completo"></div>
+      <div class="form-group"><label>Rol</label><select id="uf-rol">
+        <option value="ejecutiva">Ejecutiva</option>
+        <option value="asistente">Asistente comercial</option>
+        <option value="admin">Administrador</option>
+      </select></div>
+    </div>
+    <div class="form-group"><label>Encargado (nombre exacto en el CRM, solo ejecutivas)</label>
+      <select id="uf-enc">
+        <option value="">— No aplica —</option>
+        <option>Sofia</option><option>Hannia</option><option>Leonardo</option><option>Kenneth</option><option>Sofia Bonilla</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Meta mensual (USD, solo ejecutivas)</label><input id="uf-meta" type="number" placeholder="40000"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('user')">Cancelar</button>
+      <button class="btn btn-blue" onclick="inviteUser()">Enviar invitación</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://mtdhhhrxyecifccxrvdc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_bax2Cqtqf6-quGdJSDfpJQ_Kj3RsWU3';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const STATUSES = ['Nuevo','Contactado','Propuesta','Negociación','Ganado','Perdido'];
+const PROB = {Nuevo:10,Contactado:25,Propuesta:50,Negociación:70,Ganado:100,Perdido:0};
+const SCOLOR = {Nuevo:'#378ADD',Contactado:'#7F77DD',Propuesta:'#BA7517',Negociación:'#D4537E',Ganado:'#639922',Perdido:'#E24B4A'};
+
+let currentUser = null;
+let currentProfile = null;
+let allLeads = [];
+let allProfiles = [];
+let configData = { meta_departamento: 200000 };
+let currentPage = 1;
+const PER = 25;
+let filterQ = '', filterEnc = '', filterEst = '';
+let currentTab = 'dashboard';
+
+function fmt(n){ return '$' + Math.round(n||0).toLocaleString('en-US'); }
+function pct(v,t){ return t ? Math.round((v||0)/(t)*100) : 0; }
+function bcol(p){ return p>=80?'#639922':p>=50?'#EF9F27':'#E24B4A'; }
+function encKey(e){ return (e||'').replace(' ',''); }
+function pillClass(s){ const m={Nuevo:'pill-nuevo',Contactado:'pill-contactado',Propuesta:'pill-propuesta',Negociación:'pill-negociacion',Ganado:'pill-ganado',Perdido:'pill-perdido'}; return m[s]||'pill-pendiente'; }
+function semColor(l){
+  if(l.estado==='Ganado') return '#639922';
+  if(l.estado==='Perdido') return '#E24B4A';
+  if((l.dias_sin_contacto||0)>=7) return '#E24B4A';
+  if((l.dias_sin_contacto||0)>=4) return '#EF9F27';
+  return '#639922';
+}
+function semLabel(l){
+  if(l.estado==='Ganado') return 'Cerrado';
+  if(l.estado==='Perdido') return 'Perdido';
+  if((l.dias_sin_contacto||0)>=7) return 'Sin contacto +7d';
+  if((l.dias_sin_contacto||0)>=4) return 'Requiere atención';
+  return 'Al día';
+}
+function semPill(c){ const bg=c==='#639922'?'#EAF3DE':c==='#EF9F27'?'#FAEEDA':'#FCEBEB'; const tx=c==='#639922'?'#27500A':c==='#EF9F27'?'#633806':'#791F1F'; return `background:${bg};color:${tx}`; }
+
+async function doLogin(){
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('auth-error');
+  errEl.style.display='none';
+  if(!email||!pass){ errEl.textContent='Ingresá correo y contraseña.'; errEl.style.display='block'; return; }
+  const { data, error } = await db.auth.signInWithPassword({ email, password: pass });
+  if(error){ errEl.textContent = 'Credenciales incorrectas. Verificá tu correo y contraseña.'; errEl.style.display='block'; return; }
+  await loadApp(data.user);
+}
+
+async function doLogout(){
+  await db.auth.signOut();
+  document.getElementById('app').style.display='none';
+  document.getElementById('auth-screen').style.display='flex';
+  currentUser=null; currentProfile=null; allLeads=[];
+}
+
+async function loadApp(user){
+  currentUser = user;
+  const { data: prof } = await db.from('profiles').select('*').eq('id', user.id).single();
+  currentProfile = prof || { rol: 'ejecutiva', nombre: user.email, encargado_nombre: '' };
+  document.getElementById('auth-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+  setupSidebar();
+  await loadData();
+  goTab('dashboard');
+}
+
+function setupSidebar(){
+  const rol = currentProfile?.rol || 'ejecutiva';
+  const nombre = currentProfile?.nombre || currentUser?.email || '';
+  const initials = nombre.split(' ').filter(Boolean).map(w=>w[0].toUpperCase()).slice(0,2).join('');
+  const avatarColors = {admin:'background:var(--blue-bg);color:var(--blue-tx)',ejecutiva:'background:var(--green-bg);color:var(--green-tx)',asistente:'background:var(--amber-bg);color:var(--amber-tx)'};
+  document.getElementById('user-avatar').style.cssText = avatarColors[rol]||avatarColors.ejecutiva;
+  document.getElementById('user-avatar').textContent = initials;
+  document.getElementById('user-name-display').textContent = nombre;
+  document.getElementById('user-role-display').textContent = rol.charAt(0).toUpperCase()+rol.slice(1);
+
+  const tabs = [
+    {id:'dashboard',icon:'◻',label:'Dashboard'},
+    {id:'pipeline',icon:'◈',label:'Pipeline'},
+    {id:'leads',icon:'◧',label:'Leads'},
+    {id:'semaforo',icon:'◉',label:'Semáforo'},
+    {id:'metas',icon:'◎',label:'Metas'},
+  ];
+  if(rol==='admin') tabs.push({id:'admin',icon:'⚙',label:'Admin'});
+
+  document.getElementById('sidebar-nav').innerHTML = tabs.map(t=>
+    `<div class="nav-item" id="nav-${t.id}" onclick="goTab('${t.id}')">
+      <span class="nav-icon">${t.icon}</span>${t.label}
+    </div>`
+  ).join('');
+}
+
+async function loadData(){
+  const rol = currentProfile?.rol;
+  let q = db.from('leads').select('*').order('id');
+  if(rol==='ejecutiva') q = q.eq('encargado', currentProfile.encargado_nombre);
+  const { data: leads } = await q;
+  allLeads = leads || [];
+  const { data: cfg } = await db.from('config').select('*').eq('id',1).single();
+  if(cfg) configData = cfg;
+  if(rol==='admin'){
+    const { data: profs } = await db.from('profiles').select('*');
+    allProfiles = profs || [];
+  }
+}
+
+function goTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const ni = document.getElementById('nav-'+tab);
+  if(ni) ni.classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const pg = document.getElementById('page-'+tab);
+  if(pg) pg.classList.add('active');
+  const renders = {dashboard:renderDashboard,pipeline:renderPipeline,leads:renderLeads,semaforo:renderSemaforo,metas:renderMetas,admin:renderAdmin};
+  if(renders[tab]) renders[tab]();
+}
+
+function openModal(id){ document.getElementById('modal-'+id).classList.add('open'); }
+function closeModal(id){ document.getElementById('modal-'+id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+
+function renderDashboard(){
+  const active = allLeads.filter(l=>l.estado!=='Perdido');
+  const ganados = allLeads.filter(l=>l.estado==='Ganado');
+  const cerrado = ganados.reduce((a,l)=>a+(l.monto||0),0);
+  const pipeline = active.reduce((a,l)=>a+(l.monto||0),0);
+  const pon = active.filter(l=>l.estado!=='Ganado').reduce((a,l)=>a+((l.monto||0)*(PROB[l.estado]||10)/100),0);
+  const M = configData.meta_departamento||200000;
+  const dp = pct(cerrado,M);
+  const dc = bcol(dp);
+  const rojo = allLeads.filter(l=>semColor(l)==='#E24B4A'&&l.estado!=='Perdido'&&l.estado!=='Ganado').length;
+
+  let byStatus = {};
+  STATUSES.forEach(s=>byStatus[s]=allLeads.filter(l=>l.estado===s).length);
+
+  const EXECS = ['Sofia','Hannia','Leonardo','Kenneth','Sofia Bonilla'];
+  const execRows = EXECS.map(e=>{
+    const el=allLeads.filter(l=>l.encargado===e&&l.estado!=='Perdido');
+    const eg=allLeads.filter(l=>l.encargado===e&&l.estado==='Ganado').reduce((a,l)=>a+(l.monto||0),0);
+    const prof=allProfiles.find(p=>p.encargado_nombre===e);
+    const em=(prof?.meta_mensual)||40000;
+    const ep=pct(eg,em);
+    const cols = {Sofia:'var(--blue-bg),var(--blue-tx)',Hannia:'var(--green-bg),var(--green-tx)',Leonardo:'var(--purple-bg),var(--purple-tx)',Kenneth:'var(--amber-bg),var(--amber-tx)','Sofia Bonilla':'var(--pink-bg),var(--pink-tx)'};
+    const [cbg,ctx]=cols[e].split(',');
+    return `<div class="metric-card" style="background:var(--bg)">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <div style="width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:${cbg};color:${ctx}">${e.split(' ').map(w=>w[0]).join('')}</div>
+        <div><div style="font-size:12px;font-weight:500">${e}</div><div style="font-size:10px;color:var(--txt3)">${el.length} leads</div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--txt2);margin-bottom:4px"><span>Meta: ${fmt(em)}</span><span style="color:${bcol(ep)};font-weight:600">${ep}%</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(ep,100)}%;background:${bcol(ep)}"></div></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('page-dashboard').innerHTML = `
+    <div class="page-header">
+      <div class="page-title">Dashboard</div>
+      <button class="btn btn-blue" onclick="openModal('new')">+ Nuevo lead</button>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-card"><div class="lbl">Total leads</div><div class="val">${allLeads.length}</div><div class="sub">${active.length} activos</div></div>
+      <div class="metric-card"><div class="lbl">Revenue ganado</div><div class="val" style="color:${bcol(dp)}">${fmt(cerrado)}</div><div class="sub">${dp}% de la meta</div></div>
+      <div class="metric-card"><div class="lbl">Pipeline activo</div><div class="val">${fmt(pipeline)}</div><div class="sub">estimado total</div></div>
+      <div class="metric-card"><div class="lbl">Ponderado</div><div class="val">${fmt(Math.round(pon))}</div><div class="sub">ajustado por prob.</div></div>
+      <div class="metric-card"><div class="lbl">En riesgo</div><div class="val" style="color:${rojo>0?'#A32D2D':'#27500A'}">${rojo}</div><div class="sub">sin contacto +7d</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Avance departamental vs meta</div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <span style="font-size:13px;color:var(--txt2)">Meta: ${fmt(M)}</span>
+        <span style="font-size:20px;font-weight:600;color:${dc}">${dp}%</span>
+      </div>
+      <div class="bar-track" style="height:14px;margin-bottom:6px"><div class="bar-fill" style="width:${Math.min(dp,100)}%;background:${dc}"></div></div>
+      <div style="font-size:12px;color:var(--txt2)">${fmt(cerrado)} ganados &nbsp;·&nbsp; ${fmt(Math.max(0,M-cerrado))} por cerrar</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Estado del pipeline</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px">
+        ${STATUSES.map(s=>`<div class="metric-card" style="text-align:center;padding:10px 8px">
+          <div style="width:10px;height:10px;border-radius:50%;background:${SCOLOR[s]};margin:0 auto 5px"></div>
+          <div style="font-size:18px;font-weight:600">${byStatus[s]||0}</div>
+          <div style="font-size:10px;color:var(--txt2);margin-top:2px">${s}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Rendimiento por encargado</div>
+      <div class="metrics-grid">${execRows}</div>
+    </div>`;
+}
+
+function renderPipeline(){
+  document.getElementById('page-pipeline').innerHTML = `
+    <div class="page-header"><div class="page-title">Pipeline</div><button class="btn btn-blue" onclick="openModal('new')">+ Nuevo lead</button></div>
+    <div class="filters">
+      <input type="text" placeholder="Buscar..." oninput="filterQ=this.value;renderPipeline()">
+      <select onchange="filterEnc=this.value;renderPipeline()">
+        <option value="">Todos</option>${['Sofia','Hannia','Leonardo','Kenneth','Sofia Bonilla'].map(e=>`<option value="${e}">${e}</option>`).join('')}
+      </select>
+    </div>
+    <div class="pipeline-board">
+      ${STATUSES.map(s=>{
+        const items=allLeads.filter(l=>l.estado===s&&(!filterEnc||l.encargado===filterEnc)&&(!filterQ||l.empresa.toLowerCase().includes(filterQ.toLowerCase())||((l.nombre||'').toLowerCase().includes(filterQ.toLowerCase()))));
+        return `<div class="stage-col">
+          <div class="stage-hd"><span class="stage-name">${s}</span><span class="stage-cnt">${items.length}</span></div>
+          ${items.length===0?'<div style="font-size:11px;color:var(--txt3);text-align:center;padding:8px 0">Sin leads</div>':items.map(l=>`
+            <div class="lead-card" onclick="openDetail(${l.id})">
+              <div class="lc-name">${l.nombre||'—'}</div>
+              <div class="lc-co">${l.empresa}</div>
+              <div class="lc-bot">
+                <span class="sem-dot" style="background:${semColor(l)}"></span>
+                <span class="badge-enc enc-${encKey(l.encargado)}">${l.encargado}</span>
+              </div>
+            </div>`).join('')}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function getFiltered(){
+  return allLeads.filter(l=>{
+    if(filterEnc && l.encargado!==filterEnc) return false;
+    if(filterEst && l.estado!==filterEst) return false;
+    if(filterQ){ const q=filterQ.toLowerCase(); if(!(l.empresa||'').toLowerCase().includes(q)&&!(l.nombre||'').toLowerCase().includes(q)) return false; }
+    return true;
+  });
+}
+
+function renderLeads(){
+  const data=getFiltered();
+  const start=(currentPage-1)*PER, end=start+PER;
+  const paged=data.slice(start,end);
+  document.getElementById('page-leads').innerHTML = `
+    <div class="page-header"><div class="page-title">Leads <span style="font-size:14px;font-weight:400;color:var(--txt2)">(${data.length})</span></div>
+    <div style="display:flex;gap:8px"><button class="btn" onclick="exportCSV()">↓ Exportar</button><button class="btn btn-blue" onclick="openModal('new')">+ Nuevo lead</button></div></div>
+    <div class="filters">
+      <input type="text" placeholder="Buscar empresa o nombre..." value="${filterQ}" oninput="filterQ=this.value;currentPage=1;renderLeads()">
+      <select onchange="filterEnc=this.value;currentPage=1;renderLeads()">
+        <option value="">Todos los encargados</option>${['Sofia','Hannia','Leonardo','Kenneth','Sofia Bonilla'].map(e=>`<option value="${e}" ${filterEnc===e?'selected':''}>${e}</option>`).join('')}
+      </select>
+      <select onchange="filterEst=this.value;currentPage=1;renderLeads()">
+        <option value="">Todos los estados</option>${STATUSES.map(s=>`<option value="${s}" ${filterEst===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th></th><th>Empresa</th><th>Nombre</th><th>Estado</th><th>Encargado</th><th>Teléfono</th><th>Correo</th><th>Monto</th><th></th></tr></thead>
+      <tbody>${paged.map(l=>`<tr onclick="openDetail(${l.id})">
+        <td><span class="sem-dot" style="background:${semColor(l)}"></span></td>
+        <td style="font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.empresa}</td>
+        <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.nombre||'—'}</td>
+        <td><span class="pill ${pillClass(l.estado)}">${l.estado}</span></td>
+        <td><span class="badge-enc enc-${encKey(l.encargado)}">${l.encargado}</span></td>
+        <td style="color:var(--txt2)">${l.telefono||'—'}</td>
+        <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt2)">${l.correo||'—'}</td>
+        <td style="font-weight:500">${l.monto?fmt(l.monto):'—'}</td>
+        <td><button class="btn" style="font-size:10px;padding:3px 8px" onclick="event.stopPropagation();openDetail(${l.id})">Ver</button></td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    <div class="pager">
+      <button class="btn" onclick="currentPage=Math.max(1,currentPage-1);renderLeads()" ${currentPage===1?'disabled':''}>← Ant.</button>
+      <span>${start+1}–${Math.min(end,data.length)} de ${data.length}</span>
+      <button class="btn" onclick="currentPage=Math.min(Math.ceil(data.length/PER),currentPage+1);renderLeads()" ${end>=data.length?'disabled':''}>Sig. →</button>
+    </div>`;
+}
+
+function renderSemaforo(){
+  const sorted=[...allLeads].filter(l=>l.estado!=='Perdido').sort((a,b)=>{const o={'#E24B4A':0,'#EF9F27':1,'#639922':2};return(o[semColor(a)]||2)-(o[semColor(b)]||2);});
+  const rojo=sorted.filter(l=>semColor(l)==='#E24B4A').length;
+  const ambar=sorted.filter(l=>semColor(l)==='#EF9F27').length;
+  const verde=sorted.filter(l=>semColor(l)==='#639922').length;
+  document.getElementById('page-semaforo').innerHTML=`
+    <div class="page-header"><div class="page-title">Semáforo de leads</div></div>
+    <div class="metrics-grid" style="max-width:400px;margin-bottom:20px">
+      <div class="metric-card"><div class="lbl">Rojo — en riesgo</div><div class="val" style="color:#A32D2D">${rojo}</div></div>
+      <div class="metric-card"><div class="lbl">Amarillo — atención</div><div class="val" style="color:#854F0B">${ambar}</div></div>
+      <div class="metric-card"><div class="lbl">Verde — al día</div><div class="val" style="color:#3B6D11">${verde}</div></div>
+    </div>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th></th><th>Empresa</th><th>Nombre</th><th>Estado</th><th>Encargado</th><th>Días sin contacto</th><th>Semáforo</th></tr></thead>
+      <tbody>${sorted.map(l=>{const sc=semColor(l);return`<tr onclick="openDetail(${l.id})">
+        <td><span class="sem-dot" style="background:${sc}"></span></td>
+        <td style="font-weight:500">${l.empresa}</td>
+        <td>${l.nombre||'—'}</td>
+        <td><span class="pill ${pillClass(l.estado)}">${l.estado}</span></td>
+        <td><span class="badge-enc enc-${encKey(l.encargado)}">${l.encargado}</span></td>
+        <td style="text-align:center;font-weight:600;color:${sc==='#E24B4A'?'#A32D2D':sc==='#EF9F27'?'#854F0B':'var(--txt3)'}">${l.dias_sin_contacto||0}d</td>
+        <td><span class="pill" style="${semPill(sc)}">${semLabel(l)}</span></td>
+      </tr>`;}).join('')}</tbody>
+    </table></div>`;
+}
+
+function renderMetas(){
+  const EXECS=['Sofia','Hannia','Leonardo','Kenneth','Sofia Bonilla'];
+  const M=configData.meta_departamento||200000;
+  const isAdmin=currentProfile?.rol==='admin';
+  const cerrado=allLeads.filter(l=>l.estado==='Ganado').reduce((a,l)=>a+(l.monto||0),0);
+  const dp=pct(cerrado,M);
+
+  document.getElementById('page-metas').innerHTML=`
+    <div class="page-header"><div class="page-title">Metas</div></div>
+    ${isAdmin?`<div class="card" style="max-width:420px">
+      <div class="card-title">Meta departamento</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <input type="number" value="${M}" step="5000" id="meta-dept-input" style="flex:1;border:0.5px solid var(--border2);border-radius:8px;padding:8px 10px;font-size:14px;color:var(--txt)">
+        <button class="btn btn-green" onclick="saveDeptMeta()">Guardar</button>
+      </div>
+    </div>`:''}
+    <div class="card">
+      <div class="card-title">Avance departamental</div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <span style="font-size:13px;color:var(--txt2)">Meta: ${fmt(M)}</span>
+        <span style="font-size:20px;font-weight:600;color:${bcol(dp)}">${dp}%</span>
+      </div>
+      <div class="bar-track" style="height:14px;margin-bottom:6px"><div class="bar-fill" style="width:${Math.min(dp,100)}%;background:${bcol(dp)}"></div></div>
+      <div style="font-size:12px;color:var(--txt2)">${fmt(cerrado)} ganados &nbsp;·&nbsp; ${fmt(Math.max(0,M-cerrado))} por cerrar</div>
+    </div>
+    <div class="exec-grid">
+      ${EXECS.map(e=>{
+        const el=allLeads.filter(l=>l.encargado===e&&l.estado!=='Perdido');
+        const eg=allLeads.filter(l=>l.encargado===e&&l.estado==='Ganado').reduce((a,l)=>a+(l.monto||0),0);
+        const prof=allProfiles.find(p=>p.encargado_nombre===e);
+        const em=(prof?.meta_mensual)||40000;
+        const ep=pct(eg,em);
+        const eRojo=el.filter(l=>semColor(l)==='#E24B4A').length;
+        const cols={Sofia:'var(--blue-bg),var(--blue-tx)',Hannia:'var(--green-bg),var(--green-tx)',Leonardo:'var(--purple-bg),var(--purple-tx)',Kenneth:'var(--amber-bg),var(--amber-tx)','Sofia Bonilla':'var(--pink-bg),var(--pink-tx)'};
+        const [cbg,ctx]=cols[e].split(',');
+        return `<div class="exec-card">
+          <div class="exec-top">
+            <div class="exec-av" style="background:${cbg};color:${ctx}">${e.split(' ').map(w=>w[0]).join('')}</div>
+            <div><div class="exec-name">${e}</div><div class="exec-sub">${el.length} leads${eRojo>0?` · <span style="color:#A32D2D">${eRojo} en riesgo</span>`:''}</div></div>
+          </div>
+          <div class="exec-stats">
+            <div class="exec-stat"><div class="ev">${fmt(eg)}</div><div class="el">Ganado</div></div>
+            <div class="exec-stat"><div class="ev">${fmt(em)}</div><div class="el">Meta</div></div>
+            <div class="exec-stat"><div class="ev" style="color:${bcol(ep)}">${ep}%</div><div class="el">Avance</div></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt2);margin-bottom:5px"><span>Avance</span><span style="color:${bcol(ep)};font-weight:600">${ep}%</span></div>
+          <div class="bar-track" style="margin-bottom:12px"><div class="bar-fill" style="width:${Math.min(ep,100)}%;background:${bcol(ep)}"></div></div>
+          ${isAdmin?`<div style="display:flex;gap:8px;align-items:center">
+            <input type="number" value="${em}" step="5000" id="meta-${encKey(e)}" style="flex:1;border:0.5px solid var(--border2);border-radius:7px;padding:6px 9px;font-size:12px;color:var(--txt)">
+            <button class="btn btn-green" style="font-size:11px" onclick="saveExecMeta('${e}','meta-${encKey(e)}')">Guardar</button>
+          </div>`:`<div style="font-size:11px;color:var(--txt3)">Pipeline total: ${fmt(el.reduce((a,l)=>a+(l.monto||0),0))}</div>`}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+async function saveDeptMeta(){
+  const val=Number(document.getElementById('meta-dept-input').value)||200000;
+  await db.from('config').update({meta_departamento:val,updated_at:new Date().toISOString()}).eq('id',1);
+  configData.meta_departamento=val;
+  renderMetas();
+}
+
+async function saveExecMeta(enc,inputId){
+  const val=Number(document.getElementById(inputId).value)||40000;
+  const prof=allProfiles.find(p=>p.encargado_nombre===enc);
+  if(prof){ await db.from('profiles').update({meta_mensual:val}).eq('id',prof.id); prof.meta_mensual=val; }
+  renderMetas();
+}
+
+function renderAdmin(){
+  if(currentProfile?.rol!=='admin'){ document.getElementById('page-admin').innerHTML='<div class="page-header"><div class="page-title">Acceso denegado</div></div>'; return; }
+  document.getElementById('page-admin').innerHTML=`
+    <div class="page-header"><div class="page-title">Administración</div><button class="btn btn-blue" onclick="openModal('user')">+ Invitar usuario</button></div>
+    <div class="card">
+      <div class="card-title">Usuarios del sistema</div>
+      <table>
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Encargado</th><th>Meta</th></tr></thead>
+        <tbody>${allProfiles.map(p=>`<tr>
+          <td style="font-weight:500">${p.nombre||'—'}</td>
+          <td style="color:var(--txt2)">${p.email}</td>
+          <td><span class="pill tag-${p.rol}">${p.rol}</span></td>
+          <td>${p.encargado_nombre||'—'}</td>
+          <td>${p.meta_mensual?fmt(p.meta_mensual):'—'}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">Configuración de acceso</div>
+      <p style="font-size:13px;color:var(--txt2);line-height:1.7">
+        Rol <strong>Admin</strong>: acceso total, puede editar metas, ver todos los leads, administrar usuarios.<br>
+        Rol <strong>Ejecutiva</strong>: ve y edita solo sus leads (los que tienen su nombre en "Encargado").<br>
+        Rol <strong>Asistente</strong>: puede crear y editar todos los leads, no ve la sección de metas ni admin.
+      </p>
+    </div>`;
+}
+
+async function openDetail(id){
+  const l=allLeads.find(x=>x.id===id);
+  if(!l) return;
+  const { data: acts } = await db.from('actividades').select('*').eq('lead_id',id).order('created_at',{ascending:false}).limit(10);
+  const sc=semColor(l);
+  const canEdit=currentProfile?.rol==='admin'||currentProfile?.rol==='asistente'||(currentProfile?.rol==='ejecutiva'&&currentProfile?.encargado_nombre===l.encargado);
+  document.getElementById('modal-detail-title').textContent=l.empresa+(l.nombre&&l.nombre!=='—'?' — '+l.nombre:'');
+  document.getElementById('modal-detail-body').innerHTML=`
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+      <span class="pill ${pillClass(l.estado)}">${l.estado}</span>
+      <span class="pill" style="${semPill(sc)}">${semLabel(l)}</span>
+      <span class="badge-enc enc-${encKey(l.encargado)}">${l.encargado}</span>
+    </div>
+    <div class="det-grid">
+      <div class="det-item"><div class="dl">Empresa</div><div class="dv">${l.empresa}</div></div>
+      <div class="det-item"><div class="dl">Nombre</div><div class="dv">${l.nombre||'—'}</div></div>
+      <div class="det-item"><div class="dl">Posición</div><div class="dv">${l.posicion||'—'}</div></div>
+      <div class="det-item"><div class="dl">Teléfono</div><div class="dv">${l.telefono||'—'}</div></div>
+      <div class="det-item"><div class="dl">Correo</div><div class="dv" style="word-break:break-all;font-size:12px">${l.correo||'—'}</div></div>
+      <div class="det-item"><div class="dl">Monto estimado</div><div class="dv" style="font-weight:600">${l.monto?fmt(l.monto):'Sin definir'}</div></div>
+      <div class="det-item"><div class="dl">Días sin contacto</div><div class="dv" style="color:${sc};font-weight:600">${l.dias_sin_contacto||0} días</div></div>
+    </div>
+    ${l.comentarios?`<div style="background:var(--bg2);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--txt2);margin-bottom:14px;line-height:1.6">${l.comentarios}</div>`:''}
+    ${canEdit?`
+    <div style="margin-bottom:14px">
+      <div style="font-size:11px;color:var(--txt3);margin-bottom:6px">Cambiar estado:</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${STATUSES.map(s=>`<button class="btn" style="font-size:11px;padding:3px 9px;${l.estado===s?'background:var(--bg2);font-weight:600':''}" onclick="changeStatus(${l.id},'${s}')">${s}</button>`).join('')}
+      </div>
+    </div>
+    <div style="margin-bottom:14px">
+      <div style="font-size:11px;color:var(--txt3);margin-bottom:5px">Actualizar días sin contacto:</div>
+      <div style="display:flex;gap:8px">
+        <input type="number" id="dias-input" value="${l.dias_sin_contacto||0}" min="0" style="width:90px;border:0.5px solid var(--border2);border-radius:7px;padding:6px 9px;font-size:12px;color:var(--txt)">
+        <button class="btn btn-blue" onclick="updateDias(${l.id})">Guardar</button>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:11px;color:var(--txt3);margin-bottom:5px">Agregar actividad / comentario:</div>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="act-input" placeholder="Ej: Se envió propuesta por correo..." style="flex:1;border:0.5px solid var(--border2);border-radius:7px;padding:7px 9px;font-size:12px;color:var(--txt)">
+        <button class="btn btn-blue" onclick="addActivity(${l.id})">Guardar</button>
+      </div>
+    </div>`:''}
+    <div class="act-list">
+      <div style="font-size:11px;color:var(--txt3);margin:14px 0 8px">Actividad reciente</div>
+      ${(acts||[]).length===0?'<div style="font-size:12px;color:var(--txt3)">Sin actividad registrada</div>':
+      (acts||[]).map(a=>`<div class="act-item">
+        <div class="act-dot"></div>
+        <div class="act-body"><div class="at">${a.descripcion}</div><div class="ad">${a.usuario_nombre||a.usuario_email} · ${new Date(a.created_at).toLocaleDateString('es-CR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div>
+      </div>`).join('')}
+    </div>`;
+  openModal('detail');
+}
+
+async function changeStatus(id,status){
+  await db.from('leads').update({estado:status,updated_at:new Date().toISOString()}).eq('id',id);
+  await db.from('actividades').insert({lead_id:id,usuario_email:currentUser.email,usuario_nombre:currentProfile?.nombre||currentUser.email,tipo:'estado',descripcion:`Cambio de estado a: ${status}`});
+  const l=allLeads.find(x=>x.id===id);
+  if(l) l.estado=status;
+  await openDetail(id);
+  if(currentTab!=='dashboard') { const r={pipeline:renderPipeline,leads:renderLeads,semaforo:renderSemaforo}; if(r[currentTab]) r[currentTab](); }
+}
+
+async function updateDias(id){
+  const val=Number(document.getElementById('dias-input').value)||0;
+  await db.from('leads').update({dias_sin_contacto:val,updated_at:new Date().toISOString()}).eq('id',id);
+  const l=allLeads.find(x=>x.id===id);
+  if(l) l.dias_sin_contacto=val;
+  await openDetail(id);
+}
+
+async function addActivity(id){
+  const inp=document.getElementById('act-input');
+  if(!inp||!inp.value.trim()) return;
+  await db.from('actividades').insert({lead_id:id,usuario_email:currentUser.email,usuario_nombre:currentProfile?.nombre||currentUser.email,tipo:'nota',descripcion:inp.value.trim()});
+  await db.from('leads').update({comentarios:inp.value.trim(),updated_at:new Date().toISOString()}).eq('id',id);
+  const l=allLeads.find(x=>x.id===id);
+  if(l) l.comentarios=inp.value.trim();
+  await openDetail(id);
+}
+
+async function saveLead(){
+  const empresa=document.getElementById('nf-empresa').value.trim();
+  if(!empresa){alert('La empresa es requerida');return;}
+  const {data,error}=await db.from('leads').insert({
+    nombre:document.getElementById('nf-nombre').value.trim()||'—',
+    empresa,
+    encargado:document.getElementById('nf-encargado').value,
+    posicion:document.getElementById('nf-pos').value,
+    telefono:document.getElementById('nf-tel').value,
+    correo:document.getElementById('nf-mail').value,
+    comentarios:document.getElementById('nf-com').value,
+    estado:document.getElementById('nf-estado').value,
+    monto:Number(document.getElementById('nf-monto').value)||0,
+    dias_sin_contacto:0,
+  }).select().single();
+  if(!error&&data){
+    allLeads.push(data);
+    await db.from('actividades').insert({lead_id:data.id,usuario_email:currentUser.email,usuario_nombre:currentProfile?.nombre||currentUser.email,tipo:'creacion',descripcion:'Lead creado'});
+  }
+  ['nf-empresa','nf-nombre','nf-tel','nf-mail','nf-pos','nf-monto','nf-com'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  closeModal('new');
+  goTab(currentTab);
+}
+
+async function inviteUser(){
+  const email=document.getElementById('uf-email').value.trim();
+  const nombre=document.getElementById('uf-nombre').value.trim();
+  const rol=document.getElementById('uf-rol').value;
+  const enc=document.getElementById('uf-enc').value;
+  const meta=Number(document.getElementById('uf-meta').value)||40000;
+  if(!email){alert('El correo es requerido');return;}
+  const {data,error}=await db.auth.admin.inviteUserByEmail(email,{data:{nombre,rol,encargado_nombre:enc,meta_mensual:meta}});
+  if(error){ alert('Error al invitar: '+error.message); return; }
+  alert(`Invitación enviada a ${email}. El usuario recibirá un correo para crear su contraseña.`);
+  closeModal('user');
+  const {data:profs}=await db.from('profiles').select('*');
+  allProfiles=profs||[];
+  renderAdmin();
+}
+
+function exportCSV(){
+  const h=['#','Empresa','Nombre','Encargado','Posición','Teléfono','Correo','Estado','Monto','Comentarios'];
+  const rows=allLeads.map((l,i)=>[i+1,l.empresa,l.nombre,l.encargado,l.posicion,l.telefono,l.correo,l.estado,l.monto||0,'"'+(l.comentarios||'')+'"']);
+  const csv=[h,...rows].map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
+  a.download='CRM_Leads_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+}
+
+// Auto-login check
+db.auth.onAuthStateChange(async (event, session) => {
+  if(session?.user && !currentUser){
+    await loadApp(session.user);
+  }
+});
+</script>
+</body>
+</html>

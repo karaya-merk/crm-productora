@@ -334,8 +334,21 @@ async function doLogout(){
 
 async function loadApp(user){
   currentUser = user;
-  const { data: prof } = await db.from('profiles').select('*').eq('id', user.id).single();
-  currentProfile = prof || { rol: 'ejecutiva', nombre: user.email, encargado_nombre: '' };
+  let prof = null;
+  for(let i=0; i<3; i++){
+    const { data, error } = await db.from('profiles').select('*').eq('id', user.id).single();
+    if(data){ prof = data; break; }
+    await new Promise(r=>setTimeout(r,600));
+  }
+  if(!prof){
+    const { data: newProf } = await db.from('profiles').upsert({
+      id: user.id, email: user.email,
+      nombre: user.email.split('@')[0],
+      rol: 'admin', encargado_nombre: '', meta_mensual: 40000
+    }).select().single();
+    prof = newProf;
+  }
+  currentProfile = prof || { rol: 'admin', nombre: user.email, encargado_nombre: '' };
   document.getElementById('auth-screen').style.display='none';
   document.getElementById('app').style.display='block';
   setupSidebar();
